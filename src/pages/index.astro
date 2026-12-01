@@ -1,0 +1,38 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { formatDate, getPublishedPosts, SITE, withBase } from '../lib/posts';
+
+const posts = await getPublishedPosts();
+---
+
+<BaseLayout>
+  <main class="index-main">
+    <header class="blog-header">
+      <h1 class="blog-page-title">{SITE.title}</h1>
+      <p class="blog-page-subtitle">{SITE.subtitle}</p>
+    </header>
+
+    <ol class="post-group" reversed>
+      {posts.map((post) => (
+        <li>
+          <a class="post-item-link" href={withBase(`posts/${post.id}/`)}>
+            <time class="post-item-date" datetime={post.data.pubDate.toISOString()}>
+              {formatDate(post.data.pubDate)}
+            </time>
+            <div class="post-item-body">
+              <h2 class="post-item-title">{post.data.title}</h2>
+              <p class="post-item-desc">{post.data.description}</p>
+              {post.data.tags.length > 0 && (
+                <div class="post-item-tags">
+                  {post.data.tags.map((tag) => (
+                    <span>#{tag}</span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </a>
+        </li>
+      ))}
+    </ol>
+  </main>
+</BaseLayout>

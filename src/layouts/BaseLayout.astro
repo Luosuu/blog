@@ -1,0 +1,112 @@
+---
+import '../styles/global.css';
+import 'katex/dist/katex.min.css';
+import ThemeToggle from '../components/ThemeToggle.astro';
+import { SITE, withBase } from '../lib/posts';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const { title, description = SITE.subtitle } = Astro.props;
+const pageTitle = title ? `${title} — ${SITE.title}` : `${SITE.title} — ${SITE.author}`;
+const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
+const currentPath = Astro.url.pathname;
+const isWritingActive = currentPath === withBase('') || currentPath.startsWith(withBase('posts/'));
+const isTagsActive = currentPath.startsWith(withBase('tags/'));
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <script is:inline>
+      try {
+        var saved = localStorage.getItem('color-scheme');
+        if (saved === 'light' || saved === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = saved;
+        }
+      } catch (e) {}
+    </script>
+
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="author" content={SITE.author} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={SITE.title}
+      href={new URL(withBase('rss.xml'), Astro.site)}
+    />
+
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonicalUrl} />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500&family=Inter:wght@400;500;600&family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap"
+    />
+  </head>
+  <body id="top">
+    <header class="site-header" id="site-header">
+      <div class="site-header-inner">
+        <a class="site-brand" href={withBase('')}>{SITE.brand}</a>
+        <nav class="top-nav" aria-label="Primary">
+          <a href={withBase('')} aria-current={isWritingActive ? 'page' : undefined}>Writing</a>
+          <a href={withBase('tags/')} aria-current={isTagsActive ? 'page' : undefined}>Tags</a>
+          <a href={SITE.homepageUrl} rel="noopener">Homepage ↗</a>
+          <a href={withBase('rss.xml')}>RSS</a>
+          <ThemeToggle />
+        </nav>
+      </div>
+    </header>
+
+    <slot />
+
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <span>{SITE.author} &copy; {new Date().getFullYear()}</span>
+        <div class="footer-links">
+          <a href={SITE.homepageUrl} rel="noopener">Homepage</a>
+          <a href={SITE.githubUrl} rel="noopener">GitHub</a>
+          <a href={SITE.scholarUrl} rel="noopener">Scholar</a>
+          <a href={SITE.linkedinUrl} rel="noopener">LinkedIn</a>
+          <a href={withBase('rss.xml')}>RSS</a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      const header = document.getElementById('site-header');
+      let lastY = window.scrollY;
+      let ticking = false;
+
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (ticking || !header) return;
+          ticking = true;
+          requestAnimationFrame(() => {
+            const y = window.scrollY;
+            if (y > 96 && y > lastY + 6) {
+              header.dataset.scrollHidden = 'true';
+            } else if (y < lastY - 4 || y <= 48) {
+              header.dataset.scrollHidden = 'false';
+            }
+            lastY = y;
+            ticking = false;
+          });
+        },
+        { passive: true }
+      );
+    </script>
+  </body>
+</html>

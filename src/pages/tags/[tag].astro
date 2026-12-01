@@ -1,0 +1,58 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { formatDate, getPublishedPosts, slugifyTag, withBase, type Post } from '../../lib/posts';
+
+export async function getStaticPaths() {
+  const posts = await getPublishedPosts();
+  const byTag = new Map<string, { label: string; posts: Post[] }>();
+
+  for (const post of posts) {
+    for (const tag of post.data.tags) {
+      const slug = slugifyTag(tag);
+      const entry = byTag.get(slug) ?? { label: tag, posts: [] };
+      entry.posts.push(post);
+      byTag.set(slug, entry);
+    }
+  }
+
+  return Array.from(byTag.entries()).map(([tag, { label, posts: taggedPosts }]) => ({
+    params: { tag },
+    props: { label, posts: taggedPosts },
+  }));
+}
+
+interface Props {
+  label: string;
+  posts: Post[];
+}
+
+const { label, posts } = Astro.props;
+---
+
+<BaseLayout title={`#${label}`} description={`Posts tagged with ${label}.`}>
+  <main class="index-main">
+    <header class="blog-header">
+      <h1 class="blog-page-title">#{label}</h1>
+      <p class="blog-page-subtitle">
+        {posts.length} {posts.length === 1 ? 'post' : 'posts'} ·{' '}
+        <a href={withBase('tags/')} style="color: inherit;">all tags</a>
+      </p>
+    </header>
+
+    <ol class="post-group" reversed>
+      {posts.map((post) => (
+        <li>
+          <a class="post-item-link" href={withBase(`posts/${post.id}/`)}>
+            <time class="post-item-date" datetime={post.data.pubDate.toISOString()}>
+              {formatDate(post.data.pubDate)}
+            </time>
+            <div class="post-item-body">
+              <h2 class="post-item-title">{post.data.title}</h2>
+              <p class="post-item-desc">{post.data.description}</p>
+            </div>
+          </a>
+        </li>
+      ))}
+    </ol>
+  </main>
+</BaseLayout>

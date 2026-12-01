@@ -1,0 +1,208 @@
+---
+import type { MarkdownHeading } from 'astro';
+import BaseLayout from './BaseLayout.astro';
+import {
+  estimateReadingTime,
+  formatDate,
+  slugifyTag,
+  withBase,
+  type Post,
+} from '../lib/posts';
+
+interface Props {
+  post: Post;
+  headings: MarkdownHeading[];
+  prevPost?: Post;
+  nextPost?: Post;
+}
+
+const { post, headings, prevPost, nextPost } = Astro.props;
+const { title, subtitle, description, pubDate, updatedDate, authors, tags, toc } = post.data;
+
+const tocHeadings = toc ? headings.filter((h) => h.depth === 2 || h.depth === 3) : [];
+const readingTime = estimateReadingTime(post.body);
+const postUrl = new URL(withBase(`posts/${post.id}/`), Astro.site).toString();
+const year = pubDate.getUTCFullYear();
+const citeKey = `zhong${year}${post.id.replace(/[^a-z0-9]/gi, '').slice(0, 14)}`;
+const bibtex = `@misc{${citeKey},
+  author = {${authors.join(' and ')}},
+  title  = {${title}},
+  year   = {${year}},
+  url    = {${postUrl}}
+}`;
+---
+
+<BaseLayout title={title} description={description}>
+  <main class="post-main">
+    <header class="post-heading">
+      <h1 class="post-title">{title}</h1>
+      {subtitle && <p class="post-subtitle">{subtitle}</p>}
+
+      <div class="publish-metadata">
+        <div class="post-authors">{authors.join(', ')}</div>
+        <div class="post-meta-row">
+          <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
+          <span class="post-meta-sep" aria-hidden="true">·</span>
+          <span>{readingTime}</span>
+          {updatedDate && (
+            <>
+              <span class="post-meta-sep" aria-hidden="true">·</span>
+              <span>Updated {formatDate(updatedDate)}</span>
+            </>
+          )}
+        </div>
+      </div>
+
+      {tags.length > 0 && (
+        <div class="post-header-tags">
+          {tags.map((tag) => (
+            <a href={withBase(`tags/${slugifyTag(tag)}/`)}>#{tag}</a>
+          ))}
+        </div>
+      )}
+    </header>
+
+    <div class="post-content-shell">
+      {tocHeadings.length > 0 && (
+        <nav class="left-toc" aria-label="Table of contents">
+          <p class="left-toc-title">Contents</p>
+          <ul>
+            {tocHeadings.map((heading) => (
+              <li class={`toc-depth-${heading.depth}`}>
+                <a href={`#${heading.slug}`} data-toc-link={heading.slug}>
+                  {heading.text}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
+      <article class="article-content">
+        <slot />
+
+        <section class="citation-section" aria-labelledby="citation-heading">
+          <h2 id="citation-heading">Citation</h2>
+          <p class="citation-hint">If you find this post useful in your work, you can cite it as:</p>
+          <div class="citation-box">
+            <button type="button" class="citation-copy-btn" data-copy-target="bibtex-block">
+              Copy
+            </button>
+            <pre id="bibtex-block"><code>{bibtex}</code></pre>
+          </div>
+        </section>
+      </article>
+    </div>
+
+    <nav class="post-paginator" aria-label="Post navigation">
+      <div class="pag-prev">
+        {prevPost && (
+          <a href={withBase(`posts/${prevPost.id}/`)}>← {prevPost.data.title}</a>
+        )}
+      </div>
+      <div class="pag-top">
+        <a href="#top">back to top</a>
+      </div>
+      <div class="pag-next">
+        {nextPost && (
+          <a href={withBase(`posts/${nextPost.id}/`)}>{nextPost.data.title} →</a>
+        )}
+      </div>
+    </nav>
+  </main>
+
+  <script>
+    // 1. Sticky Left TOC active section indicator
+    const tocLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]'));
+    if (tocLinks.length > 0) {
+      const headingEls = tocLinks
+        .map((link) => document.getElementById(link.dataset.tocLink || ''))
+        .filter((el): el is HTMLElement => Boolean(el));
+
+      const setActive = (id: string) => {
+        tocLinks.forEach((link) => {
+          link.classList.toggle('is-active', link.dataset.tocLink === id);
+        });
+      };
+
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries
+            .filter((e) => e.isIntersecting)
+            .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+          if (visible[0]?.target.id) {
+            setActive(visible[0].target.id);
+          }
+        },
+        { rootMargin: '-80px 0px -70% 0px', threshold: 0 }
+      );
+
+      headingEls.forEach((el) => observer.observe(el));
+      if (headingEls[0]) setActive(headingEls[0].id);
+    }
+
+    // 2. BibTeX copy button
+    document.querySelectorAll<HTMLButtonElement>('[data-copy-target]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const target = document.getElementById(btn.dataset.copyTarget || '');
+        if (!target) return;
+        try {
+          await navigator.clipboard.writeText(target.textContent || '');
+          const orig = btn.textContent;
+          btn.textContent = 'Copied';
+          setTimeout(() => {
+            btn.textContent = orig;
+          }, 1800);
+        } catch {
+          // Ignore clipboard errors in restricted contexts
+        }
+      });
+    });
+
+    // 3. Lazy-load Mermaid only on pages containing ```mermaid diagrams
+    const mermaidNodes = Array.from(document.querySelectorAll<HTMLElement>('pre.mermaid'));
+    if (mermaidNodes.length > 0) {
+      const colorMeta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+      const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+
+      const isDark = () => {
+        const content = colorMeta?.content ?? 'light dark';
+        if (content === 'dark') return true;
+        if (content === 'light') return false;
+        return darkMedia.matches;
+      };
+
+      import('mermaid').then(({ default: mermaid }) => {
+        const renderDiagrams = async () => {
+          mermaidNodes.forEach((el) => {
+            if (!el.dataset.mermaidSrc) {
+              el.dataset.mermaidSrc = el.textContent || '';
+            } else {
+              el.textContent = el.dataset.mermaidSrc;
+              el.removeAttribute('data-processed');
+            }
+          });
+
+          mermaid.initialize({
+            startOnLoad: false,
+            theme: isDark() ? 'dark' : 'neutral',
+            fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+            securityLevel: 'loose',
+          });
+
+          await mermaid.run({ nodes: mermaidNodes });
+        };
+
+        renderDiagrams();
+
+        if (colorMeta) {
+          new MutationObserver(renderDiagrams).observe(colorMeta, {
+            attributes: true,
+            attributeFilter: ['content'],
+          });
+        }
+        darkMedia.addEventListener('change', renderDiagrams);
+      });
+    }
+  </script>
+</BaseLayout>

@@ -1,0 +1,81 @@
+---
+---
+<button
+  type="button"
+  class="theme-toggle"
+  id="theme-toggle"
+  title="Toggle light/dark theme"
+>
+  <span class="icon-to-dark">
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+    </svg>
+    <span class="sr-only">Switch to dark theme</span>
+  </span>
+  <span class="icon-to-light">
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="4"></circle>
+      <path d="M12 2v2"></path>
+      <path d="M12 20v2"></path>
+      <path d="m4.93 4.93 1.41 1.41"></path>
+      <path d="m17.66 17.66 1.41 1.41"></path>
+      <path d="M2 12h2"></path>
+      <path d="M20 12h2"></path>
+      <path d="m6.34 17.66-1.41 1.41"></path>
+      <path d="m19.07 4.93-1.41 1.41"></path>
+    </svg>
+    <span class="sr-only">Switch to light theme</span>
+  </span>
+</button>
+
+<script>
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+  const btn = document.getElementById('theme-toggle');
+  const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+  function getSystemScheme(): 'dark' | 'light' {
+    return darkQuery.matches ? 'dark' : 'light';
+  }
+
+  function getStoredScheme(): 'dark' | 'light' | null {
+    try {
+      const val = localStorage.getItem('color-scheme');
+      return val === 'dark' || val === 'light' ? val : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function applyScheme(stored: 'dark' | 'light' | null) {
+    if (!meta) return;
+    meta.content = stored ?? 'light dark';
+  }
+
+  btn?.addEventListener('click', () => {
+    const system = getSystemScheme();
+    const current = getStoredScheme() ?? system;
+    const target: 'dark' | 'light' = current === 'dark' ? 'light' : 'dark';
+
+    if (target === system) {
+      try {
+        localStorage.removeItem('color-scheme');
+      } catch {
+        // Ignore storage restrictions; still apply for current session
+      }
+      applyScheme(null);
+    } else {
+      try {
+        localStorage.setItem('color-scheme', target);
+      } catch {
+        // Ignore storage restrictions; still apply for current session
+      }
+      applyScheme(target);
+    }
+  });
+
+  window.addEventListener('storage', (event) => {
+    if (event.key === 'color-scheme') {
+      applyScheme(getStoredScheme());
+    }
+  });
+</script>

@@ -1,0 +1,41 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getPublishedPosts, slugifyTag, withBase } from '../../lib/posts';
+
+const posts = await getPublishedPosts();
+const tagCounts = new Map<string, { label: string; count: number }>();
+
+for (const post of posts) {
+  for (const tag of post.data.tags) {
+    const slug = slugifyTag(tag);
+    const existing = tagCounts.get(slug);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      tagCounts.set(slug, { label: tag, count: 1 });
+    }
+  }
+}
+
+const sortedTags = Array.from(tagCounts.entries()).sort((a, b) => b[1].count - a[1].count);
+---
+
+<BaseLayout title="Tags" description="Browse posts by topic.">
+  <main class="index-main">
+    <header class="blog-header">
+      <h1 class="blog-page-title">Tags</h1>
+      <p class="blog-page-subtitle">Browse notes by topic.</p>
+    </header>
+
+    <ul class="tag-cloud">
+      {sortedTags.map(([slug, { label, count }]) => (
+        <li>
+          <a class="tag-pill" href={withBase(`tags/${slug}/`)}>
+            <span>#{label}</span>
+            <span class="tag-pill-count">{count}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </main>
+</BaseLayout>
